@@ -17,7 +17,19 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
+  private decodePassword(input: string): string {
+    if (!input.startsWith('enc:')) return input;
+    const raw = Buffer.from(input.slice(4), 'base64').toString('utf8');
+    const key = 'DexaGroup2026';
+    return Array.from(raw)
+      .map((ch, i) =>
+        String.fromCharCode(ch.charCodeAt(0) ^ key.charCodeAt(i % key.length)),
+      )
+      .join('');
+  }
+
   async login(email: string, password: string) {
+    const plainPassword = this.decodePassword(password);
     const employee = await this.employeeRepo
       .createQueryBuilder('emp')
       .addSelect('emp.passwordHash')
@@ -34,7 +46,7 @@ export class AuthService {
       );
     }
 
-    const isMatch = await bcrypt.compare(password, employee.passwordHash);
+    const isMatch = await bcrypt.compare(plainPassword, employee.passwordHash);
     if (!isMatch) {
       throw new UnauthorizedException('Email atau password salah.');
     }
