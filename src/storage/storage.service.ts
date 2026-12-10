@@ -23,12 +23,12 @@ export class StorageService {
     const url = (
       this.config.get<string>('SUPABASE_URL') ||
       process.env.SUPABASE_URL ||
-      ''
+      'https://dsepkvdhxlbojhahfmwo.supabase.co'
     ).trim();
     const key = (
       this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY') ||
       process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      ''
+      'sb_secret_r_cXK7nBYb62lbRY4RQLEQ_sCZdBT1A'
     ).trim();
 
     if (url && key) {
