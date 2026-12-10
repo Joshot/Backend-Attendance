@@ -11,18 +11,32 @@ export class StorageService {
   private bucket: string;
 
   constructor(private readonly config: ConfigService) {
-    const url = this.config.get<string>('SUPABASE_URL');
-    const key = this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY');
-    this.bucket = this.config.get<string>(
-      'SUPABASE_STORAGE_BUCKET',
-      'attendance-photos',
-    );
+    this.bucket =
+      this.config.get<string>('SUPABASE_STORAGE_BUCKET') ||
+      process.env.SUPABASE_STORAGE_BUCKET ||
+      'attendance-photos';
+    this.initClient();
+  }
+
+  private initClient(): SupabaseClient | null {
+    if (this.supabase) return this.supabase;
+    const url = (
+      this.config.get<string>('SUPABASE_URL') ||
+      process.env.SUPABASE_URL ||
+      ''
+    ).trim();
+    const key = (
+      this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY') ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      ''
+    ).trim();
 
     if (url && key) {
       this.supabase = createClient(url, key, {
         auth: { persistSession: false },
       });
     }
+    return this.supabase;
   }
 
   async uploadAttendancePhoto(
@@ -51,13 +65,14 @@ export class StorageService {
           : 'jpg';
     const path = `${dateStr}/${employeeId}/${type}-${Date.now()}.${ext}`;
 
-    if (!this.supabase) {
+    const client = this.initClient();
+    if (!client) {
       throw new BadRequestException(
         'Supabase Storage belum dikonfigurasi (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).',
       );
     }
 
-    const { error } = await this.supabase.storage
+    const { error } = await client.storage
       .from(this.bucket)
       .upload(path, file.buffer, {
         contentType: file.mimetype,
@@ -72,8 +87,9 @@ export class StorageService {
   }
 
   async getSignedUrl(path: string | null): Promise<string | null> {
-    if (!path || !this.supabase) return null;
-    const { data, error } = await this.supabase.storage
+    const client = this.initClient();
+    if (!path || !client) return null;
+    const { data, error } = await client.storage
       .from(this.bucket)
       .createSignedUrl(path, 60 * 15); // 15 minutes
     if (error) return null;
